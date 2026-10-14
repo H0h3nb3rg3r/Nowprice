@@ -1,8 +1,21 @@
+#include <Arduino.h>
 #include "display_driver.h"
 #include <lvgl.h>
 #include <TFT_eSPI.h>
 #include <Preferences.h>
 #include "../../include/config.h"
+
+// Define macros caso não venham do arquivo de configuração
+#ifndef TFT_BL
+  #define TFT_BL 15
+#endif
+
+#ifndef TFT_BACKLIGHT_ON
+  #define TFT_BACKLIGHT_ON HIGH
+#endif
+
+// Declaração antecipada da função de Backlight
+void display_set_backlight(bool on);
 
 static TFT_eSPI tft = TFT_eSPI();
 
