@@ -45,7 +45,7 @@
 #define LV_USE_CHART      0
 #define LV_USE_CALENDAR   0
 #define LV_USE_KEYBOARD   0
-#define LV_USE_TEXTAREA   0
+#define LV_USE_TEXTAREA   1
 #define LV_USE_TABLE      0
 #define LV_USE_METER      0
 
