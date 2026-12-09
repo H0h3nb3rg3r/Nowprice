@@ -1,7 +1,7 @@
 #include "AudioAnnouncer.h"
 #include <LittleFS.h>
 #include <driver/i2s.h>
-#include "../../include/config.h"
+#include "config.h"
 
 AudioAnnouncer Audio;
 
@@ -29,6 +29,7 @@ void AudioAnnouncer::begin() {
     if (i2s_driver_install(I2S_PORT, &cfg, 0, nullptr) == ESP_OK) {
         i2s_set_dac_mode(I2S_DAC_CHANNEL_RIGHT_EN); // usa só GPIO25
         i2s_set_sample_rates(I2S_PORT, AUDIO_SAMPLE_RATE);
+        i2s_zero_dma_buffer(I2S_PORT);
         _i2sReady = true;
     } else {
         Serial.println("[Audio] Falha ao iniciar I2S/DAC.");
@@ -40,7 +41,8 @@ void AudioAnnouncer::begin() {
 
 // ------------------------------------------------------------
 // Toca um clipe /audio/<token>.pcm do LittleFS via DAC.
-// Retorna false se o arquivo não existir (chamador decide o fallback).
+// Converte PCM 16-bit signed (s16le) para unsigned 16-bit (0..65535)
+// exigido pelo DAC interno do ESP32.
 // ------------------------------------------------------------
 bool AudioAnnouncer::playToken(const char *token) {
     if (!_i2sReady) return false;
@@ -54,11 +56,15 @@ bool AudioAnnouncer::playToken(const char *token) {
     File f = LittleFS.open(path, "r");
     if (!f) return false;
 
-    uint8_t buf[512];
-    size_t n;
-    while ((n = f.read(buf, sizeof(buf))) > 0) {
+    int16_t samples[256];
+    size_t bytesRead = 0;
+    while ((bytesRead = f.read(reinterpret_cast<uint8_t *>(samples), sizeof(samples))) > 0) {
+        size_t sampleCount = bytesRead / sizeof(int16_t);
+        for (size_t i = 0; i < sampleCount; i++) {
+            samples[i] = (int16_t)((uint16_t)samples[i] ^ 0x8000);
+        }
         size_t written = 0;
-        i2s_write(I2S_PORT, buf, n, &written, portMAX_DELAY);
+        i2s_write(I2S_PORT, samples, sampleCount * sizeof(int16_t), &written, portMAX_DELAY);
     }
     f.close();
     return true;
@@ -69,13 +75,13 @@ void AudioAnnouncer::playTokenList(const char **tokens, size_t count) {
     for (size_t i = 0; i < count; i++) {
         if (!playToken(tokens[i])) anyMissing = true;
     }
+    if (_i2sReady) {
+        i2s_zero_dma_buffer(I2S_PORT);
+    }
     if (anyMissing) fallbackBeepPattern();
 }
 
 void AudioAnnouncer::fallbackBeepPattern() {
-    // Bipe simples via buzzer passivo (PWM) - só indica "atenção",
-    // não substitui a leitura por voz. Gere os clipes reais com
-    // tools/generate_audio.py para uma experiência completa.
     for (int i = 0; i < 2; i++) {
         tone(BUZZER_PIN, 1200, 120);
         delay(180);
@@ -90,12 +96,7 @@ void AudioAnnouncer::beepConfirm() {
 }
 
 // ------------------------------------------------------------
-// Números por extenso em português (cobre 0-999 + milhar), token a
-// token, batendo com os nomes de arquivo esperados em /audio/*.pcm.
-// Vocabulário completo esperado (ver tools/generate_audio.py):
-//   0..19, "vinte","trinta",...,"noventa" (dezenas),
-//   "cem","cento","duzentos",...,"novecentos" (centenas),
-//   "mil","e","reais","real","centavos","centavo"
+// Números por extenso em português (cobre 0-999 + milhar)
 // ------------------------------------------------------------
 static const char *UNIDADES[] = {
     "zero","um","dois","tres","quatro","cinco","seis","sete","oito","nove",
@@ -109,7 +110,6 @@ static const char *CENTENAS[] = {
     "seiscentos","setecentos","oitocentos","novecentos"
 };
 
-// Adiciona os tokens de um número de 0 a 999. Retorna quantos tokens usou.
 static size_t tokensForUpTo999(uint32_t n, const char **out, size_t maxTokens, size_t used) {
     if (n == 0) return used;
 
@@ -177,12 +177,7 @@ size_t AudioAnnouncer::buildPriceTokens(uint32_t cents, const char **outTokens, 
 }
 
 void AudioAnnouncer::announcePrice(const char *productName, uint32_t priceCents, const char *unit) {
-    // O nome do produto é falado como um único clipe pré-gravado
-    // específico daquele produto: /audio/produtos/<productId>.pcm
-    // (gerado no momento do provisionamento). Aqui usamos um clipe
-    // genérico de fallback "produto" caso não exista um específico -
-    // ajuste conforme seu fluxo de provisionamento.
-    const char *nameTokens[] = { "produto_atual" }; // ver README: nome gravado por produto
+    const char *nameTokens[] = { "produto_atual" };
     playTokenList(nameTokens, 1);
 
     const char *priceTokens[24];
