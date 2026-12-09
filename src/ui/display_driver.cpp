@@ -3,18 +3,16 @@
 #include <lvgl.h>
 #include <TFT_eSPI.h>
 #include <Preferences.h>
-#include "../../include/config.h"
+#include "config.h"
 
-// Define macros caso não venham do arquivo de configuração
 #ifndef TFT_BL
-  #define TFT_BL 15
+  #define TFT_BL 21
 #endif
 
 #ifndef TFT_BACKLIGHT_ON
   #define TFT_BACKLIGHT_ON HIGH
 #endif
 
-// Declaração antecipada da função de Backlight
 void display_set_backlight(bool on);
 
 static TFT_eSPI tft = TFT_eSPI();
@@ -23,8 +21,7 @@ static TFT_eSPI tft = TFT_eSPI();
 static const uint16_t SCREEN_W = 240;
 static const uint16_t SCREEN_H = 320;
 
-// Buffer de desenho do LVGL: 1/8 da tela é um bom equilíbrio
-// entre uso de RAM e fluidez.
+// Buffer de desenho do LVGL: 1/8 da tela
 static lv_disp_draw_buf_t draw_buf;
 static lv_color_t buf1[SCREEN_W * SCREEN_H / 8];
 
@@ -44,15 +41,12 @@ static void disp_flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t 
 }
 
 // ------------------------------------------------------------
-// Calibração do touch resistivo.
-// Os valores default abaixo funcionam na maioria das CYD em retrato,
-// mas o toque resistivo varia de placa para placa. Se o botão não
-// responder no lugar certo, rode o sketch de calibração do TFT_eSPI
-// (exemplo "Touch_calibrate") e substitua estes números.
+// Calibração do touch resistivo
 // ------------------------------------------------------------
 static uint16_t calData[5] = { 300, 3500, 350, 3450, 2 };
 
 static void load_touch_calibration() {
+#ifdef TOUCH_CS
     Preferences p;
     p.begin(PREFS_NAMESPACE, true);
     size_t len = p.getBytesLength("touchCal");
@@ -61,6 +55,9 @@ static void load_touch_calibration() {
     }
     p.end();
     tft.setTouch(calData);
+#else
+    (void)calData;
+#endif
 }
 
 void touch_reset_calibration() {
@@ -74,8 +71,10 @@ void touch_reset_calibration() {
 // Callback de leitura do touch para o LVGL
 // ------------------------------------------------------------
 static void touch_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
+    (void)drv;
+#ifdef TOUCH_CS
     uint16_t x = 0, y = 0;
-    bool touched = tft.getTouch(&x, &y, 300); // 300 = limiar de pressão
+    bool touched = tft.getTouch(&x, &y, 300);
 
     if (!touched) {
         data->state = LV_INDEV_STATE_REL;
@@ -85,6 +84,9 @@ static void touch_read_cb(lv_indev_drv_t *drv, lv_indev_data_t *data) {
     data->state = LV_INDEV_STATE_PR;
     data->point.x = x;
     data->point.y = y;
+#else
+    data->state = LV_INDEV_STATE_REL;
+#endif
 }
 
 // ------------------------------------------------------------
