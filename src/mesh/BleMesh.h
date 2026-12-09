@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <functional>
+#include "config.h"
 
 // ============================================================
 // BleMesh
@@ -19,11 +20,6 @@
 //           a loja, sem precisar de pareamento/conexão.
 //   3. Um cache circular de msgIds recentes evita loops e retransmissões
 //      duplicadas.
-//
-// Isso NÃO é o "Bluetooth Mesh" da especificação Bluetooth SIG (que exige
-// uma pilha própria, pesada, e mal suportada em Arduino/ESP32 clássico).
-// É uma mesh de flood mais simples, mas com a mesma propriedade prática
-// que a loja precisa: cada placa é também um repetidor.
 // ============================================================
 
 enum MeshMsgType : uint8_t {
@@ -33,7 +29,7 @@ enum MeshMsgType : uint8_t {
 
 #pragma pack(push, 1)
 struct MeshPacket {
-    uint8_t  magic;       // assinatura da nossa rede (evita colidir com outros BLE ao redor)
+    uint8_t  magic;        // assinatura da nossa rede (evita colidir com outros BLE ao redor)
     uint32_t msgId;        // identificador único da mensagem, para dedup
     uint8_t  ttl;          // saltos restantes
     uint8_t  type;         // MeshMsgType
@@ -45,9 +41,7 @@ struct MeshPacket {
 #pragma pack(pop)
 
 using PriceUpdateCallback = std::function<void(uint16_t productId, uint32_t priceCents, bool promo)>;
-
-// Payload recebido na característica de provisionamento (JSON).
-using ProvisionCallback = std::function<void(const String &json)>;
+using ProvisionCallback   = std::function<void(const String &json)>;
 
 class BleMesh {
 public:
@@ -75,11 +69,23 @@ private:
     ProvisionCallback _provisionCb;
 
     // --- dedup cache ---
-    uint32_t _seenIds[64];
+    uint32_t _seenIds[BLE_MESH_DEDUP_CACHE];
     uint8_t  _seenCount = 0;
     uint8_t  _seenHead = 0;
     bool wasSeen(uint32_t msgId);
     void markSeen(uint32_t msgId);
+
+    // --- fila thread-safe entre Core 0 (NimBLE) e Core 1 (loop) ---
+    static constexpr uint8_t RX_QUEUE_SIZE = 8;
+    MeshPacket _rxQueue[RX_QUEUE_SIZE];
+    volatile uint8_t _rxHead = 0;
+    volatile uint8_t _rxTail = 0;
+
+    volatile bool _hasPendingProvision = false;
+    char _pendingProvisionJson[384];
+
+    void enqueueIncomingPacket(const MeshPacket &pkt);
+    void enqueueProvision(const char *json);
 
     // --- repetição em andamento ---
     bool _repeating = false;
@@ -96,7 +102,7 @@ private:
 
     void handleIncomingPacket(const MeshPacket &pkt);
 
-    // callbacks internos do NimBLE (implementados em BleMesh.cpp via classes auxiliares)
+    // callbacks internos do NimBLE
     friend class MeshScanCallbacks;
     friend class MeshProvisionCharCallbacks;
 };
