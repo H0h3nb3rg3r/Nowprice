@@ -1,11 +1,11 @@
 #include "ui.h"
 
 // ---- Paleta ----
-static lv_color_t COLOR_BG        ;
-static lv_color_t COLOR_PRICE     ;
+static lv_color_t COLOR_BG;
+static lv_color_t COLOR_PRICE;
 static lv_color_t COLOR_PRICE_PROMO;
 static lv_color_t COLOR_TEXT_MUTED;
-static lv_color_t COLOR_ACCENT    ;
+static lv_color_t COLOR_ACCENT;
 
 // ---- Widgets ----
 static lv_obj_t *scr;
@@ -16,6 +16,7 @@ static lv_obj_t *badge_promo;
 static lv_obj_t *btn_audio;
 static lv_obj_t *lbl_mesh_dot;
 static lv_obj_t *lbl_provisioning;
+static lv_timer_t *mesh_pulse_timer = nullptr;
 
 static AudioButtonCallback g_audioCb = nullptr;
 
@@ -34,10 +35,10 @@ static void format_price(uint32_t cents, char *out, size_t outLen) {
 
 void ui_init() {
     COLOR_BG          = lv_color_hex(0xFFFFFF);
-    COLOR_PRICE        = lv_color_hex(0xC81E1E); // vermelho forte, destaque
-    COLOR_PRICE_PROMO   = lv_color_hex(0x1E8E3E); // verde promoção
-    COLOR_TEXT_MUTED   = lv_color_hex(0x555555);
-    COLOR_ACCENT       = lv_color_hex(0x1565C0);
+    COLOR_PRICE       = lv_color_hex(0xC81E1E); // vermelho forte, destaque
+    COLOR_PRICE_PROMO = lv_color_hex(0x1E8E3E); // verde promoção
+    COLOR_TEXT_MUTED  = lv_color_hex(0x555555);
+    COLOR_ACCENT      = lv_color_hex(0x1565C0);
 
     scr = lv_scr_act();
     lv_obj_set_style_bg_color(scr, COLOR_BG, 0);
@@ -132,12 +133,16 @@ void ui_set_audio_button_callback(AudioButtonCallback cb) {
 
 void ui_pulse_mesh_indicator() {
     lv_obj_set_style_text_color(lbl_mesh_dot, COLOR_ACCENT, 0);
-    // Um timer simples volta a cor ao normal após 400ms.
-    lv_timer_t *t = lv_timer_create([](lv_timer_t *timer) {
-        lv_obj_set_style_text_color(lbl_mesh_dot, lv_color_hex(0xCCCCCC), 0);
-        lv_timer_del(timer);
-    }, 400, nullptr);
-    LV_UNUSED(t);
+
+    if (mesh_pulse_timer == nullptr) {
+        mesh_pulse_timer = lv_timer_create([](lv_timer_t *timer) {
+            lv_obj_set_style_text_color(lbl_mesh_dot, lv_color_hex(0xCCCCCC), 0);
+            lv_timer_pause(timer);
+        }, 400, nullptr);
+    } else {
+        lv_timer_reset(mesh_pulse_timer);
+        lv_timer_resume(mesh_pulse_timer);
+    }
 }
 
 void ui_set_provisioning_indicator(bool active) {
