@@ -1,8 +1,5 @@
 /**
  * lv_conf.h - Configuração LVGL v8 para a Placa de Preço Inteligente
- *
- * Só definimos o que difere do padrão: lv_conf_internal.h aplica valores
- * default (via #ifndef) para tudo que não estiver aqui.
  */
 #ifndef LV_CONF_H
 #define LV_CONF_H
@@ -11,7 +8,7 @@
 
 /* --- Cor --- */
 #define LV_COLOR_DEPTH     16
-#define LV_COLOR_16_SWAP   1   /* necessário para TFT_eSPI com pushColors() */
+#define LV_COLOR_16_SWAP   0   /* 0 porque tft.pushColors(..., true) já faz o swap */
 
 /* --- Memória --- */
 #define LV_MEM_CUSTOM      0
