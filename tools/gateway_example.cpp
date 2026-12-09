@@ -1,5 +1,5 @@
 // ============================================================
-// main.cpp - Placa de Preço Inteligente (ESP32)
+// gateway_example.cpp - Gateway de envio BLE Mesh (ESP32)
 // ============================================================
 
 #include <Arduino.h>
@@ -11,30 +11,30 @@ TFT_eSPI tft = TFT_eSPI();
 
 void atualizarDisplay(uint16_t id, uint32_t centavos, bool emPromo) {
     tft.fillScreen(TFT_BLACK);
-    
-    // Título / Cabeçalho
+
+    // Título / Cabeçalho (em rotação 1 = 320x240, centro X = 160)
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     tft.setTextDatum(TC_DATUM);
-    tft.drawString("NOWPRICE ESP32", 120, 20, 4);
+    tft.drawString("NOWPRICE GATEWAY", 160, 16, 4);
 
     // Exibe o ID do Produto
     tft.setTextColor(TFT_CYAN, TFT_BLACK);
-    tft.drawString("PRODUTO #" + String(id), 120, 80, 2);
+    tft.drawString("PRODUTO #" + String(id), 160, 62, 2);
 
     // Formata o Preço (Ex: 2490 -> R$ 24,90)
-    float valorReais = centavos / 100.0;
+    float valorReais = centavos / 100.0f;
     String precoStr = "R$ " + String(valorReais, 2);
     precoStr.replace(".", ",");
 
     // Preço em destaque na tela
     tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-    tft.drawString(precoStr, 120, 130, 6);
+    tft.drawString(precoStr, 160, 105, 6);
 
     // Tag de Promoção
     if (emPromo) {
-        tft.fillRect(40, 200, 160, 40, TFT_RED);
+        tft.fillRect(80, 175, 160, 40, TFT_RED);
         tft.setTextColor(TFT_WHITE, TFT_RED);
-        tft.drawString("PROMOÇÃO", 120, 210, 4);
+        tft.drawString("PROMOCAO", 160, 184, 4);
     }
 }
 
@@ -49,13 +49,16 @@ void setup() {
 
     // Inicialização da Tela TFT
     tft.init();
-    tft.setRotation(1); // 1 = Paisagem (Horizontal)
+    tft.setRotation(1); // 1 = Paisagem (320x240)
     tft.fillScreen(TFT_BLACK);
+
+    pinMode(TFT_BL, OUTPUT);
+    digitalWrite(TFT_BL, HIGH);
 
     // Mensagem Inicial
     tft.setTextColor(TFT_GREEN, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString("AGUARDANDO DADOS...", 120, 120, 4);
+    tft.drawString("AGUARDANDO DADOS...", 160, 120, 4);
 
     // Inicialização da Rede BLE Mesh
     Mesh.begin(0xFFFE); // ID reservado para gateway/master
