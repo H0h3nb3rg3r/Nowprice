@@ -11,7 +11,7 @@
 #include <lvgl.h>
 #include <ArduinoJson.h>
 
-#include "../include/config.h"
+#include "config.h"
 #include "ui/display_driver.h"
 #include "ui/ui.h"
 #include "mesh/BleMesh.h"
@@ -35,14 +35,14 @@ static const uint32_t PROVISION_HOLD_MS = 3000;
 // ------------------------------------------------------------
 static void announceCurrentProduct() {
     ProductInfo info = Store.get();
-    Audio.beepConfirm();
-    Audio.announcePrice(info.name, info.priceCents, info.unit);
     Serial.printf("[Audio] Anunciando: %s - %lu centavos\n",
                   info.name, (unsigned long)info.priceCents);
+    Audio.beepConfirm();
+    Audio.announcePrice(info.name, info.priceCents, info.unit);
 }
 
 // ------------------------------------------------------------
-// Callback da mesh: chegou uma atualização de preço
+// Callback da mesh: chegou uma atualização de preço (executa no Core 1)
 // ------------------------------------------------------------
 static void handlePriceUpdate(uint16_t productId, uint32_t priceCents, bool promo) {
     ui_pulse_mesh_indicator();
@@ -60,12 +60,13 @@ static void handlePriceUpdate(uint16_t productId, uint32_t priceCents, bool prom
 
 // ------------------------------------------------------------
 // Callback de provisionamento: recebeu um JSON com os dados do produto
+// (despachado com segurança no Core 1 via Mesh.loop())
 //
 // Formato esperado (escrito na característica GATT):
 // {"id":1042,"nome":"Arroz Tipo 1 5kg","preco":2490,"unidade":"pacote","codigo":"7891234567890"}
 // ------------------------------------------------------------
 static void handleProvision(const String &json) {
-    StaticJsonDocument<256> doc;
+    StaticJsonDocument<384> doc;
     DeserializationError err = deserializeJson(doc, json);
     if (err) {
         Serial.printf("[Provision] JSON inválido: %s\n", err.c_str());
@@ -155,7 +156,7 @@ void setup() {
 
 void loop() {
     lv_timer_handler();   // desenha a UI e processa eventos de toque
-    Mesh.loop();          // alterna entre escanear e repetir pacotes
+    Mesh.loop();          // processa fila BLE, alterna scan e repetição de pacotes
     pollPhysicalButton();
 
     // Mantém o indicador de provisionamento sincronizado com o estado real
