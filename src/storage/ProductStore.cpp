@@ -1,6 +1,6 @@
 #include "ProductStore.h"
 #include <Preferences.h>
-#include "../../include/config.h"
+#include "config.h"
 
 static Preferences prefs;
 
@@ -17,11 +17,11 @@ void ProductStore::begin(uint16_t defaultTagId) {
             _tagId = (uint16_t)(chipId & 0xFFFF);
             if (_tagId == 0) _tagId = 1; // evita 0 (reservado)
         }
-        saveTagId();
+        prefs.putUShort("tagId", _tagId);
     }
+    prefs.end();
 
     load();
-    prefs.end();
 }
 
 void ProductStore::load() {
